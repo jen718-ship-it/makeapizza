@@ -1,0 +1,2208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Interactive Pizza Maker</title>
+  <style>
+    /* ==========================================================================
+       1. ZERO-DEPENDENCY GLOBAL STYLES & COMIC SANS MS TYPOGRAPHY
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      font-family: 'Comic Sans MS', 'Comic Sans', 'Chalkboard SE', cursive, sans-serif !important;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #ffffff;
+      color: #1e293b;
+    }
+
+    body.simulated-fullscreen {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 9999;
+      background-color: #ffffff;
+    }
+
+    /* Main App Layout */
+    #app-shell {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      width: 100%;
+      height: 100dvh;
+      min-height: 100vh;
+      background-color: #ffffff;
+      overflow: hidden;
+    }
+
+    /* ==========================================================================
+       2. TOP-RIGHT FULLSCREEN BUTTON & FLOATING STAGE CONTROLS
+       ========================================================================== */
+    #btn-fullscreen {
+      position: fixed;
+      top: 14px;
+      right: 16px;
+      z-index: 40;
+      width: 52px;
+      height: 52px;
+      border: 2px solid #bae6fd;
+      border-radius: 16px;
+      background-color: #0ea5e9;
+      color: #ffffff;
+      box-shadow: 0 4px 0 #0369a1, 0 8px 18px rgba(3, 105, 161, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease;
+    }
+
+    #btn-fullscreen:hover {
+      transform: translateY(-2px) scale(1.05);
+    }
+
+    #btn-fullscreen:active {
+      transform: translateY(3px) scale(0.95);
+    }
+
+    /* Center Interactive Workspace */
+    #workspace {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 16px;
+      background-color: #ffffff;
+      touch-action: none;
+      overflow: hidden;
+    }
+
+    /* Explicit Responsive Stage Container so SVG never collapses */
+    #pizza-stage-box {
+      position: relative;
+      width: min(86vw, 60vh, 520px);
+      height: min(86vw, 60vh, 520px);
+      min-width: 240px;
+      min-height: 240px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    #pizza-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    /* Floating Action Buttons Around the Stage */
+    #floating-left-controls {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      z-index: 35;
+      display: flex;
+      flex-direction: row;
+      gap: 10px;
+    }
+
+    .float-btn {
+      width: 52px;
+      height: 52px;
+      border: none;
+      border-radius: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease, opacity 0.2s ease, filter 0.2s ease;
+    }
+
+    .float-btn:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.06);
+    }
+
+    .float-btn:active:not(:disabled) {
+      transform: translateY(3px) scale(0.95);
+    }
+
+    .float-btn:disabled {
+      opacity: 0.34;
+      cursor: not-allowed;
+      filter: grayscale(0.85);
+      transform: none;
+    }
+
+    .btn-undo {
+      background-color: #fbbf24;
+      color: #451a03;
+      box-shadow: 0 4px 0 #d97706, 0 8px 18px rgba(217, 119, 6, 0.22);
+    }
+
+    .btn-reset {
+      background-color: #f43f5e;
+      color: #ffffff;
+      box-shadow: 0 4px 0 #be123c, 0 8px 18px rgba(190, 18, 60, 0.22);
+    }
+
+    /* Prominent Brick Pizza Oven Submit Button */
+    #btn-oven {
+      position: fixed;
+      right: 18px;
+      bottom: 196px;
+      z-index: 35;
+      width: 72px;
+      height: 72px;
+      border: 3px solid #fed7aa;
+      border-radius: 22px;
+      background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%);
+      box-shadow: 0 6px 0 #c2410c, 0 12px 24px rgba(194, 65, 12, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 4px;
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease, opacity 0.2s ease, filter 0.2s ease;
+    }
+
+    @media (min-width: 768px) {
+      #btn-oven {
+        right: 32px;
+        bottom: auto;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 82px;
+        height: 82px;
+      }
+      #btn-oven:hover:not(:disabled) {
+        transform: translateY(calc(-50% - 3px)) scale(1.06);
+      }
+      #btn-oven:active:not(:disabled) {
+        transform: translateY(calc(-50% + 3px)) scale(0.95);
+      }
+    }
+
+    @media (max-width: 767px) {
+      #btn-oven:hover:not(:disabled) {
+        transform: translateY(-3px) scale(1.06);
+      }
+      #btn-oven:active:not(:disabled) {
+        transform: translateY(3px) scale(0.95);
+      }
+    }
+
+    #btn-oven:disabled {
+      opacity: 0.36;
+      cursor: not-allowed;
+      filter: grayscale(0.85);
+    }
+
+    #btn-oven.ready-pulse {
+      animation: ovenButtonPulse 1.6s infinite;
+    }
+
+    @keyframes ovenButtonPulse {
+      0%, 100% {
+        box-shadow: 0 6px 0 #c2410c, 0 0 0 0 rgba(249, 115, 22, 0.55);
+      }
+      50% {
+        box-shadow: 0 6px 0 #c2410c, 0 0 0 12px rgba(249, 115, 22, 0);
+      }
+    }
+
+    /* Visual Circular Sauce Progress Indicator (Zero Text) */
+    #sauce-ring-badge {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background-color: #ffffff;
+      border: 2px solid #e2e8f0;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    #sauce-ring-badge.visible {
+      display: flex;
+    }
+
+    #sauce-ring-dot {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: #cf2317;
+    }
+
+    /* ==========================================================================
+       3. BOTTOM MENU DRAWER (ONLY CATEGORY & SUBCOMPONENT LABELS)
+       ========================================================================== */
+    #menu-drawer {
+      flex: 0 0 auto;
+      width: 100%;
+      background-color: #ffffff;
+      border-top: 2px solid #e2e8f0;
+      box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.06);
+      z-index: 30;
+    }
+
+    #category-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background-color: #f8fafc;
+      border-bottom: 2px solid #e2e8f0;
+    }
+
+    .cat-tab {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 7px 8px;
+      border: none;
+      border-bottom: 4px solid transparent;
+      background: transparent;
+      cursor: pointer;
+      transition: background-color 0.18s ease, border-color 0.18s ease, opacity 0.2s ease;
+    }
+
+    .cat-tab.active {
+      background-color: #fffbeb;
+      border-bottom-color: #e0533c;
+    }
+
+    .cat-tab.locked {
+      opacity: 0.42;
+      cursor: not-allowed;
+      filter: grayscale(0.85);
+    }
+
+    .cat-tab-icon {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cat-tab-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-top: 2px;
+      line-height: 1.1;
+    }
+
+    .tab-lock-icon {
+      position: absolute;
+      top: 6px;
+      right: 14px;
+      width: 15px;
+      height: 15px;
+      color: #64748b;
+    }
+
+    .cat-tab:not(.locked) .tab-lock-icon {
+      display: none;
+    }
+
+    /* Subcomponent Tray */
+    #subcomponent-tray {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 10px;
+      padding: 10px 14px 12px 14px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      min-height: 104px;
+      background-color: #ffffff;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    #subcomponent-tray::-webkit-scrollbar {
+      display: none;
+    }
+
+    @media (min-width: 768px) {
+      #subcomponent-tray {
+        justify-content: center;
+        gap: 14px;
+        min-height: 112px;
+      }
+      .cat-tab-icon {
+        width: 34px;
+        height: 34px;
+      }
+      .cat-tab-label {
+        font-size: 14px;
+      }
+    }
+
+    .comp-card {
+      flex-shrink: 0;
+      min-width: 84px;
+      padding: 8px 10px;
+      border-radius: 18px;
+      background-color: #ffffff;
+      border: 3px solid #e2e8f0;
+      box-shadow: 0 4px 0 #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      touch-action: none;
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.14s ease, background-color 0.14s ease;
+    }
+
+    .comp-card:hover {
+      transform: translateY(-3px) scale(1.03);
+      border-color: #f59e0b;
+    }
+
+    .comp-card:active {
+      transform: translateY(2px) scale(0.96);
+      box-shadow: 0 1px 0 #cbd5e1;
+    }
+
+    .comp-card.selected {
+      background-color: #fffbeb;
+      border-color: #e0533c;
+      box-shadow: 0 4px 0 #b91c1c, 0 0 0 3px rgba(224, 83, 60, 0.18);
+      transform: translateY(-2px) scale(1.04);
+    }
+
+    .comp-card-icon {
+      width: 46px;
+      height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .comp-card-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #0f172a;
+      text-align: center;
+      white-space: nowrap;
+      margin-top: 5px;
+      line-height: 1.15;
+      pointer-events: none;
+    }
+
+    /* ==========================================================================
+       4. BRICK OVEN BAKING ANIMATION OVERLAY (ZERO TEXT)
+       ========================================================================== */
+    #oven-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 95;
+      background-color: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    #oven-overlay.active {
+      display: flex;
+      animation: fadeInFast 0.2s ease-out forwards;
+    }
+
+    @keyframes fadeInFast {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    #oven-anim-box {
+      width: min(82vw, 380px);
+      height: min(82vw, 380px);
+      background-color: #ffffff;
+      border: 4px solid #f97316;
+      border-radius: 36px;
+      box-shadow: 0 24px 60px rgba(234, 88, 12, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 22px;
+      animation: bouncePop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes bouncePop {
+      0% { transform: scale(0.76); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes flameFlicker {
+      0%, 100% { transform: scaleY(1) scaleX(1) translateY(0); opacity: 0.95; }
+      35% { transform: scaleY(1.15) scaleX(0.91) translateY(-3px); opacity: 1; }
+      70% { transform: scaleY(0.89) scaleX(1.06) translateY(2px); opacity: 0.88; }
+    }
+
+    @keyframes hearthGlowPulse {
+      0%, 100% { opacity: 0.68; }
+      50% { opacity: 1; }
+    }
+
+    @keyframes smokeRise {
+      0% { transform: translateY(8px) scale(0.88); opacity: 0; }
+      35% { opacity: 0.75; }
+      100% { transform: translateY(-24px) scale(1.2); opacity: 0; }
+    }
+
+    @keyframes steamRise {
+      0% { transform: translateY(10px) scale(0.92); opacity: 0; }
+      40% { opacity: 0.58; }
+      100% { transform: translateY(-30px) scale(1.14); opacity: 0; }
+    }
+
+    .oven-flame-1 {
+      transform-origin: center bottom;
+      animation: flameFlicker 0.46s infinite ease-in-out;
+    }
+
+    .oven-flame-2 {
+      transform-origin: center bottom;
+      animation: flameFlicker 0.38s infinite ease-in-out 0.14s;
+    }
+
+    .oven-hearth-glow {
+      animation: hearthGlowPulse 0.55s infinite ease-in-out;
+    }
+
+    .smoke-puff-1 {
+      animation: smokeRise 1.1s infinite ease-out;
+    }
+
+    .smoke-puff-2 {
+      animation: smokeRise 1.25s infinite ease-out 0.35s;
+    }
+
+    .steam-wisp-1 {
+      animation: steamRise 2.3s infinite ease-out;
+    }
+
+    .steam-wisp-2 {
+      animation: steamRise 2.6s infinite ease-out 0.75s;
+    }
+
+    .steam-wisp-3 {
+      animation: steamRise 2.1s infinite ease-out 1.4s;
+    }
+
+    /* ==========================================================================
+       5. WIDE LANDSCAPE COMPLETION MODAL
+       ========================================================================== */
+    #result-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background-color: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #result-modal.open {
+      display: flex;
+    }
+
+    #result-card {
+      background-color: #ffffff;
+      border: 4px solid #fbbf24;
+      border-radius: 34px;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+      width: 96vw;
+      max-width: 1220px;
+      max-height: 94vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 18px 22px;
+      overflow-y: auto;
+      animation: bouncePop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @media (min-width: 768px), (orientation: landscape) and (min-width: 640px) {
+      #result-card {
+        flex-direction: row;
+        align-items: center;
+        gap: 24px;
+        padding: 22px 28px;
+        overflow: hidden;
+      }
+    }
+
+    #result-pizza-box {
+      width: min(82vw, 350px);
+      height: min(82vw, 350px);
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    @media (min-width: 768px), (orientation: landscape) and (min-width: 640px) {
+      #result-pizza-box {
+        width: min(56vw, 76vh, 660px);
+        height: min(56vw, 76vh, 660px);
+        flex: 1 1 63%;
+        max-width: 65%;
+      }
+    }
+
+    #result-right-panel {
+      flex: 1 1 36%;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-self: stretch;
+    }
+
+    @media (min-width: 768px), (orientation: landscape) and (min-width: 640px) {
+      #result-right-panel {
+        max-width: 37%;
+        border-left: 3px solid #fef3c7;
+        padding-left: 22px;
+      }
+    }
+
+    #result-ingredients-list {
+      margin: auto 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+    }
+
+    #result-ingredients-list.two-cols {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 10px;
+    }
+
+    .summary-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 4px;
+      border-radius: 12px;
+    }
+
+    .summary-row-icon {
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .summary-row-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: #1e293b;
+      line-height: 1.15;
+    }
+
+    @media (min-width: 1024px) {
+      .summary-row-icon {
+        width: 32px;
+        height: 32px;
+      }
+      .summary-row-label {
+        font-size: 15px;
+      }
+    }
+
+    #result-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 2px solid #f1f5f9;
+    }
+
+    @media (min-width: 768px), (orientation: landscape) and (min-width: 640px) {
+      #result-actions {
+        justify-content: flex-end;
+      }
+    }
+
+    .modal-action-btn {
+      width: 56px;
+      height: 56px;
+      border: none;
+      border-radius: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease;
+    }
+
+    .modal-action-btn:hover {
+      transform: translateY(-2px) scale(1.05);
+    }
+
+    .modal-action-btn:active {
+      transform: translateY(3px) scale(0.95);
+    }
+
+    .btn-download {
+      background-color: #10b981;
+      color: #ffffff;
+      box-shadow: 0 5px 0 #047857, 0 8px 18px rgba(4, 120, 87, 0.25);
+    }
+
+    .btn-restart {
+      background-color: #fbbf24;
+      color: #451a03;
+      box-shadow: 0 5px 0 #d97706, 0 8px 18px rgba(217, 119, 6, 0.25);
+    }
+
+    @keyframes pieceFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .topping-piece {
+      animation: pieceFadeIn 0.15s ease-out forwards;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="app-shell">
+    <!-- Top-Left Floating Undo & Reset Buttons (Icon-Only) -->
+    <div id="floating-left-controls">
+      <button id="btn-undo" type="button" class="float-btn btn-undo" disabled aria-label="Undo">
+        <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 12H20C23.866 12 27 15.134 27 19C27 22.866 23.866 26 20 26H13"/>
+          <path d="M13 7L8 12L13 17"/>
+        </svg>
+      </button>
+
+      <button id="btn-reset" type="button" class="float-btn btn-reset" disabled aria-label="Reset">
+        <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 10H26"/>
+          <path d="M12 10V7C12 5.9 12.9 5 14 5H18C19.1 5 20 5.9 20 7V10"/>
+          <path d="M8 10L9.5 25C9.65 26.2 10.6 27 11.8 27H20.2C21.4 27 22.35 26.2 22.5 25L24 10"/>
+          <line x1="13.5" y1="15" x2="13.5" y2="22"/>
+          <line x1="18.5" y1="15" x2="18.5" y2="22"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Top-Right Persistent Fullscreen Toggle Button (Icon-Only) -->
+    <button id="btn-fullscreen" type="button" aria-label="Fullscreen">
+      <svg id="fs-enter-icon" viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 11V6H10"/>
+        <path d="M27 11V6H22"/>
+        <path d="M5 21V26H10"/>
+        <path d="M27 21V26H22"/>
+      </svg>
+      <svg id="fs-exit-icon" viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
+        <path d="M10 5V10H5"/>
+        <path d="M22 5V10H27"/>
+        <path d="M10 27V22H5"/>
+        <path d="M22 27V22H27"/>
+      </svg>
+    </button>
+
+    <!-- Detailed Multi-Layered Wood-Fired Brick Pizza Oven Submit Button (Icon-Only) -->
+    <button id="btn-oven" type="button" disabled aria-label="Bake Pizza">
+      <svg viewBox="0 0 80 80" width="66" height="66" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="btnBrickDome" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#ea580c"/>
+            <stop offset="55%" stop-color="#c2410c"/>
+            <stop offset="100%" stop-color="#9a3412"/>
+          </linearGradient>
+          <radialGradient id="btnOvenFire" cx="50%" cy="72%" r="58%">
+            <stop offset="0%" stop-color="#fef08a"/>
+            <stop offset="55%" stop-color="#f97316"/>
+            <stop offset="100%" stop-color="#431407"/>
+          </radialGradient>
+          <linearGradient id="btnStoneBase" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#f1f5f9"/>
+            <stop offset="100%" stop-color="#cbd5e1"/>
+          </linearGradient>
+        </defs>
+
+        <!-- Stone Chimney Stack & Cap -->
+        <rect x="49" y="8" width="12" height="18" rx="2" fill="#9a3412" stroke="#7c2d12" stroke-width="2"/>
+        <path d="M49 14H61 M49 20H61" stroke="#fed7aa" stroke-width="1.2" opacity="0.7"/>
+        <rect x="46.5" y="5" width="17" height="4.5" rx="2" fill="#c2410c" stroke="#7c2d12" stroke-width="1.8"/>
+
+        <!-- Terracotta Brick Oven Dome -->
+        <path d="M10 62 V42 C10 23 23.5 11 40 11 C56.5 11 70 23 70 42 V62 Z" fill="url(#btnBrickDome)" stroke="#7c2d12" stroke-width="2.4" stroke-linejoin="round"/>
+
+        <!-- Staggered Brick Course Lines -->
+        <path d="M18 26 H62 M12 37 H68 M10 49 H23 M57 49 H70" stroke="#fed7aa" stroke-width="1.4" stroke-linecap="round" opacity="0.65"/>
+        <path d="M31 12 V26 M49 12 V26 M23 26 V37 M40 26 V37 M57 26 V37 M17 37 V49 M63 37 V49" stroke="#fed7aa" stroke-width="1.4" stroke-linecap="round" opacity="0.55"/>
+
+        <!-- Stone Archway Surround -->
+        <path d="M22 62 V44 C22 33.5 29.8 26 40 26 C50.2 26 58 33.5 58 44 V62" fill="none" stroke="#ffedd5" stroke-width="5.5" stroke-linecap="round"/>
+        <path d="M22 62 V44 C22 33.5 29.8 26 40 26 C50.2 26 58 33.5 58 44 V62" fill="none" stroke="#7c2d12" stroke-width="1.8"/>
+
+        <!-- Glowing Fire Chamber Interior -->
+        <path d="M24.5 62 V44 C24.5 35 31.2 28.5 40 28.5 C48.8 28.5 55.5 35 55.5 44 V62 Z" fill="url(#btnOvenFire)"/>
+
+        <!-- Flickering Wood-Fired Flames -->
+        <path d="M31 58 C27.5 52 29 45 33 41 C32.5 46 35.5 47.5 36.5 43.5 C39 48 38 54.5 34.5 58 Z" fill="#fb923c"/>
+        <path d="M49 58 C52.5 52 51 45 47 41 C47.5 46 44.5 47.5 43.5 43.5 C41 48 42 54.5 45.5 58 Z" fill="#fb923c"/>
+        <path d="M40 36 C36.5 41 34.5 45 34.5 49.5 C34.5 53.5 37 56.5 40 56.5 C43 56.5 45.5 53.5 45.5 49.5 C45.5 45 43.5 41 40 36 Z" fill="#fef08a"/>
+
+        <!-- Miniature Pizza on Peel inside Hearth -->
+        <ellipse cx="40" cy="59.5" rx="12" ry="3.2" fill="#d97706" stroke="#78350f" stroke-width="1.1"/>
+        <ellipse cx="40" cy="59" rx="9.5" ry="2.2" fill="#dc2626"/>
+        <circle cx="37" cy="58.8" r="1.2" fill="#fef08a"/>
+        <circle cx="42.5" cy="59.2" r="1.2" fill="#fef08a"/>
+
+        <!-- Hearth Stone Ledge & Brick Base -->
+        <rect x="6" y="61" width="68" height="6.5" rx="3" fill="url(#btnStoneBase)" stroke="#64748b" stroke-width="2"/>
+        <rect x="13" y="67.5" width="54" height="6.5" rx="2.5" fill="#cbd5e1" stroke="#64748b" stroke-width="1.8"/>
+      </svg>
+    </button>
+
+    <!-- Center Interactive Pizza Workspace -->
+    <main id="workspace">
+      <div id="pizza-stage-box">
+        <svg id="pizza-svg" viewBox="0 0 500 500" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <!-- Wooden Peel Gradients -->
+            <radialGradient id="stageWoodPeel" cx="44%" cy="40%" r="60%">
+              <stop offset="0%" stop-color="#deb178"/>
+              <stop offset="68%" stop-color="#bc8346"/>
+              <stop offset="100%" stop-color="#94602c"/>
+            </radialGradient>
+            <linearGradient id="stageWoodHandle" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#8c5826"/>
+              <stop offset="50%" stop-color="#c48b4e"/>
+              <stop offset="100%" stop-color="#855221"/>
+            </linearGradient>
+
+            <!-- Dough Gradients (Raw vs Cooked) -->
+            <radialGradient id="stageRawDough" cx="42%" cy="38%" r="64%">
+              <stop offset="0%" stop-color="#fffaf0"/>
+              <stop offset="64%" stop-color="#f3e1c0"/>
+              <stop offset="90%" stop-color="#e0be84"/>
+              <stop offset="100%" stop-color="#c99f5d"/>
+            </radialGradient>
+            <radialGradient id="stageThinDough" cx="45%" cy="42%" r="62%">
+              <stop offset="0%" stop-color="#fffcf2"/>
+              <stop offset="72%" stop-color="#efe0c2"/>
+              <stop offset="100%" stop-color="#d4ad70"/>
+            </radialGradient>
+            <radialGradient id="stageBakedDough" cx="44%" cy="40%" r="64%">
+              <stop offset="0%" stop-color="#f5c678"/>
+              <stop offset="68%" stop-color="#d9923b"/>
+              <stop offset="91%" stop-color="#b86619"/>
+              <stop offset="100%" stop-color="#8c440a"/>
+            </radialGradient>
+            <radialGradient id="stageBakedThinDough" cx="45%" cy="42%" r="62%">
+              <stop offset="0%" stop-color="#f7ce86"/>
+              <stop offset="72%" stop-color="#d9923b"/>
+              <stop offset="100%" stop-color="#a85b14"/>
+            </radialGradient>
+
+            <!-- Filters -->
+            <filter id="stageBoardShadow" x="-15%" y="-15%" width="130%" height="130%">
+              <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#0f172a" flood-opacity="0.14"/>
+            </filter>
+            <filter id="stageDoughShadow" x="-15%" y="-15%" width="130%" height="130%">
+              <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#5c3814" flood-opacity="0.28"/>
+            </filter>
+            <filter id="stagePieceShadow" x="-25%" y="-25%" width="150%" height="150%">
+              <feDropShadow dx="1.5" dy="2.5" stdDeviation="1.8" flood-color="#241103" flood-opacity="0.36"/>
+            </filter>
+            <filter id="cookedRoastedFilter" x="-15%" y="-15%" width="130%" height="130%">
+              <feColorMatrix type="matrix" values="
+                0.96 0.06 0    0 -0.02
+                0.03 0.88 0    0 -0.03
+                0    0.02 0.78 0 -0.04
+                0    0    0    1  0"/>
+              <feDropShadow dx="1" dy="2" stdDeviation="1.6" flood-color="#3b1602" flood-opacity="0.45"/>
+            </filter>
+
+            <!-- Inner Dough Clip Path so Sauce stays neatly inside the crust rim -->
+            <clipPath id="stage-sauce-clip">
+              <path id="stage-sauce-clip-path" d="M 250 68 A 177 177 0 1 1 249.9 68 Z"/>
+            </clipPath>
+          </defs>
+
+          <!-- LAYER 1: Wooden Pizza Peel -->
+          <g id="layer-peel" filter="url(#stageBoardShadow)" pointer-events="none">
+            <path d="M220 448 L280 448 L286 496 C286 502 214 502 214 496 Z" fill="url(#stageWoodHandle)" stroke="#75461b" stroke-width="3"/>
+            <circle cx="250" cy="480" r="8" fill="#ffffff" stroke="#75461b" stroke-width="2.5"/>
+            <circle cx="250" cy="245" r="236" fill="url(#stageWoodPeel)" stroke="#804f21" stroke-width="5"/>
+            <circle cx="250" cy="245" r="222" fill="none" stroke="#ad753b" stroke-width="2" stroke-dasharray="16 8 5 8" opacity="0.55"/>
+            <path d="M72 176 Q250 160 428 180" fill="none" stroke="#96612e" stroke-width="1.5" opacity="0.26"/>
+            <path d="M56 245 Q250 262 444 242" fill="none" stroke="#96612e" stroke-width="1.8" opacity="0.24"/>
+            <path d="M84 318 Q250 302 416 322" fill="none" stroke="#96612e" stroke-width="1.5" opacity="0.26"/>
+            <!-- Flour Specks -->
+            <circle cx="195" cy="210" r="2.6" fill="#ffffff" opacity="0.65"/>
+            <circle cx="315" cy="200" r="2.2" fill="#ffffff" opacity="0.6"/>
+            <circle cx="240" cy="315" r="2.8" fill="#ffffff" opacity="0.65"/>
+            <circle cx="285" cy="275" r="2.0" fill="#ffffff" opacity="0.6"/>
+          </g>
+
+          <!-- LAYER 2: Pizza Dough -->
+          <g id="layer-dough" filter="url(#stageDoughShadow)" pointer-events="none"></g>
+
+          <!-- LAYER 2B: Baked Crust Blisters (Populated when Cooked) -->
+          <g id="baked-blisters" pointer-events="none"></g>
+
+          <!-- LAYER 3: Manually Spread Sauce (Clipped inside crust rim) -->
+          <g id="layer-sauce" clip-path="url(#stage-sauce-clip)" pointer-events="none"></g>
+
+          <!-- LAYER 4: Cheese Sub-Layer (Above Dough & Sauce, below Veggies/Herbs) -->
+          <g id="layer-cheese" pointer-events="none"></g>
+
+          <!-- LAYER 5 (TOPMOST): Solid Toppings Sub-Layer (Above Cheese, Sauce & Dough) -->
+          <g id="layer-toppings" pointer-events="none"></g>
+
+          <!-- LAYER 6: Rising Hot Steam Wisps (Populated when Cooked) -->
+          <g id="steam-layer" pointer-events="none"></g>
+
+          <!-- LAYER 7: Interactive Brush / Flour FX -->
+          <g id="layer-fx" pointer-events="none"></g>
+          <g id="layer-cursor" pointer-events="none" opacity="0"></g>
+        </svg>
+
+        <!-- Visual Circular Sauce Spread Progress Indicator (No Text) -->
+        <div id="sauce-ring-badge" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="36" height="36" style="transform: rotate(-90deg);">
+            <circle cx="18" cy="18" r="14" fill="none" stroke="#e2e8f0" stroke-width="4.5"/>
+            <circle id="sauce-ring-arc" cx="18" cy="18" r="14" fill="none" stroke="#cf2317" stroke-width="4.5" stroke-dasharray="87.96" stroke-dashoffset="87.96" stroke-linecap="round"/>
+          </svg>
+          <span id="sauce-ring-dot"></span>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Menu Drawer (Only Category & Subcomponent Labels) -->
+    <section id="menu-drawer">
+      <div id="category-tabs">
+        <!-- Tab 1: Dough -->
+        <button id="tab-dough" type="button" class="cat-tab active" data-tab="dough">
+          <div id="tab-icon-dough" class="cat-tab-icon"></div>
+          <span class="cat-tab-label">Dough</span>
+        </button>
+
+        <!-- Tab 2: Sauce -->
+        <button id="tab-sauce" type="button" class="cat-tab locked" data-tab="sauce" disabled>
+          <div id="tab-icon-sauce" class="cat-tab-icon"></div>
+          <span class="cat-tab-label">Sauce</span>
+          <svg class="tab-lock-icon" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-7-2a2 2 0 1 1 4 0v2h-4V7z"/>
+          </svg>
+        </button>
+
+        <!-- Tab 3: Toppings -->
+        <button id="tab-toppings" type="button" class="cat-tab locked" data-tab="toppings" disabled>
+          <div id="tab-icon-toppings" class="cat-tab-icon"></div>
+          <span class="cat-tab-label">Toppings</span>
+          <svg class="tab-lock-icon" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-7-2a2 2 0 1 1 4 0v2h-4V7z"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Subcomponent Cards Tray -->
+      <div id="subcomponent-tray"></div>
+    </section>
+  </div>
+
+  <!-- Wood-Fired Brick Pizza Oven Animation Overlay (Zero Text) -->
+  <div id="oven-overlay" aria-hidden="true">
+    <div id="oven-anim-box">
+      <svg viewBox="0 0 240 240" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="animFireGlow" cx="50%" cy="68%" r="55%">
+            <stop offset="0%" stop-color="#fef08a" stop-opacity="0.98"/>
+            <stop offset="50%" stop-color="#f97316" stop-opacity="0.72"/>
+            <stop offset="100%" stop-color="#7c2d12" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="animBrickDome" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#ea580c"/>
+            <stop offset="65%" stop-color="#c2410c"/>
+            <stop offset="100%" stop-color="#9a3412"/>
+          </linearGradient>
+        </defs>
+
+        <!-- Chimney & Rising Smoke Puffs -->
+        <circle class="smoke-puff-1" cx="164" cy="24" r="9" fill="#e2e8f0"/>
+        <circle class="smoke-puff-2" cx="174" cy="15" r="11" fill="#cbd5e1"/>
+        <rect x="150" y="28" width="28" height="44" rx="4" fill="#9a3412" stroke="#7c2d12" stroke-width="3"/>
+        <rect x="145" y="24" width="38" height="9" rx="4" fill="#c2410c" stroke="#7c2d12" stroke-width="2.5"/>
+
+        <!-- Main Brick Oven Dome -->
+        <path d="M28 190 V126 C28 72 70 36 120 36 C170 36 212 72 212 126 V190 Z" fill="url(#animBrickDome)" stroke="#7c2d12" stroke-width="4" stroke-linejoin="round"/>
+
+        <!-- Decorative Brick Mortar Lines -->
+        <path d="M54 78 H186 M36 112 H204 M30 148 H64 M176 148 H210" stroke="#fed7aa" stroke-width="2.5" stroke-linecap="round" opacity="0.55"/>
+        <path d="M92 40 V78 M148 40 V78 M68 78 V112 M120 78 V112 M172 78 V112 M52 112 V148 M188 112 V148" stroke="#fed7aa" stroke-width="2.5" stroke-linecap="round" opacity="0.45"/>
+
+        <!-- Stone Archway Trim -->
+        <path d="M62 190 V134 C62 100 88 76 120 76 C152 76 178 100 178 134 V190" fill="none" stroke="#ffedd5" stroke-width="11" stroke-linecap="round"/>
+        <path d="M62 190 V134 C62 100 88 76 120 76 C152 76 178 100 178 134 V190" fill="none" stroke="#7c2d12" stroke-width="3"/>
+
+        <!-- Dark Hearth Interior & Glow -->
+        <path d="M68 190 V134 C68 104 91 82 120 82 C149 82 172 104 172 134 V190 Z" fill="#290d04"/>
+        <ellipse class="oven-hearth-glow" cx="120" cy="152" rx="52" ry="44" fill="url(#animFireGlow)"/>
+
+        <!-- Pizza Silhouette Baking Inside -->
+        <ellipse cx="120" cy="176" rx="44" ry="11" fill="#d97706" stroke="#92400e" stroke-width="2"/>
+        <ellipse cx="120" cy="174" rx="36" ry="7.5" fill="#dc2626"/>
+        <ellipse cx="110" cy="173" rx="6" ry="2" fill="#fde047"/>
+        <ellipse cx="128" cy="175" rx="7" ry="2.2" fill="#fde047"/>
+
+        <!-- Flickering Flames -->
+        <g class="oven-flame-1">
+          <path d="M92 174 C82 156 86 134 98 122 C96 138 105 142 108 130 C115 144 112 164 102 174 Z" fill="#f97316"/>
+          <path d="M95 174 C90 162 93 148 100 140 C104 150 104 164 99 174 Z" fill="#fef08a"/>
+        </g>
+        <g class="oven-flame-2">
+          <path d="M148 174 C158 156 154 134 142 122 C144 138 135 142 132 130 C125 144 128 164 138 174 Z" fill="#f97316"/>
+          <path d="M145 174 C150 162 147 148 140 140 C136 150 136 164 141 174 Z" fill="#fef08a"/>
+        </g>
+
+        <!-- Stone Oven Base -->
+        <rect x="16" y="188" width="208" height="18" rx="8" fill="#e2e8f0" stroke="#64748b" stroke-width="3"/>
+        <rect x="34" y="206" width="172" height="14" rx="5" fill="#cbd5e1" stroke="#64748b" stroke-width="2.5"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Wide Landscape Completion Modal -->
+  <div id="result-modal">
+    <div id="result-card">
+      <!-- Left: Large Cooked Pizza -->
+      <div id="result-pizza-box"></div>
+
+      <!-- Right: Clean Ingredient List (SVG + Label) & Icon-Only Actions -->
+      <div id="result-right-panel">
+        <div id="result-ingredients-list"></div>
+
+        <div id="result-actions">
+          <!-- Download PNG Button (Icon-Only) -->
+          <button id="btn-download" type="button" class="modal-action-btn btn-download" aria-label="Download">
+            <svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 5V21"/>
+              <path d="M9.5 15L16 21.5L22.5 15"/>
+              <path d="M6 26H26"/>
+            </svg>
+          </button>
+
+          <!-- New Pizza Button (Icon-Only) -->
+          <button id="btn-restart" type="button" class="modal-action-btn btn-restart" aria-label="Restart">
+            <svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M26 16A10 10 0 1 1 22.8 8.7"/>
+              <path d="M26 5V11H20"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ========================================================================
+      // 1. DATA & GAME STATE DEFINITIONS
+      // ========================================================================
+      const DOUGH_LIST = [
+        { id: 'heart', label: 'Heart' },
+        { id: 'ghost', label: 'Ghost' },
+        { id: 'circle', label: 'Circle' },
+        { id: 'very-thin', label: 'Very Thin' }
+      ];
+
+      const SAUCE_LIST = [
+        { id: 'tomato', label: 'Tomato', base: '#cf2317', mid: '#e6392c', shine: '#ff7b70', speck: '#2d5a1e' },
+        { id: 'pesto', label: 'Pesto', base: '#467a1d', mid: '#5d992b', shine: '#a1d16b', speck: '#f5e6ab' },
+        { id: 'bbq', label: 'BBQ', base: '#591b0c', mid: '#7a2915', shine: '#bd4e31', speck: '#240802' },
+        { id: 'creamy-white', label: 'Creamy White', base: '#f4ead5', mid: '#fcf6ea', shine: '#ffffff', speck: '#4a443b' }
+      ];
+
+      const TOPPING_LIST = [
+        { id: 'tomatoes', label: 'Tomatoes', isCheese: false },
+        { id: 'cheddar-cheese', label: 'Cheddar Cheese', isCheese: true },
+        { id: 'mozzarella', label: 'Mozzarella', isCheese: true },
+        { id: 'black-olives', label: 'Black Olives', isCheese: false },
+        { id: 'bell-peppers', label: 'Bell Peppers', isCheese: false },
+        { id: 'mushrooms', label: 'Mushrooms', isCheese: false },
+        { id: 'basil', label: 'Basil', isCheese: false },
+        { id: 'onions', label: 'Onions', isCheese: false }
+      ];
+
+      const SAUCE_REQUIRED_CELLS = 5;
+
+      const state = {
+        activeTab: 'dough',
+        dough: null,
+        sauce: null,
+        activeTopping: null,
+        sauceStrokes: [],
+        sauceCells: new Set(),
+        placedToppings: [],
+        isDrawing: false,
+        lastPt: null,
+        dragFromCardTopping: null,
+        isFinished: false
+      };
+
+      // ========================================================================
+      // 2. DOM REFERENCES
+      // ========================================================================
+      const workspace = document.getElementById('workspace');
+      const pizzaSvg = document.getElementById('pizza-svg');
+      const layerDough = document.getElementById('layer-dough');
+      const bakedBlisters = document.getElementById('baked-blisters');
+      const layerSauce = document.getElementById('layer-sauce');
+      const layerCheese = document.getElementById('layer-cheese');
+      const layerToppings = document.getElementById('layer-toppings');
+      const steamLayer = document.getElementById('steam-layer');
+      const layerFx = document.getElementById('layer-fx');
+      const layerCursor = document.getElementById('layer-cursor');
+      const stageSauceClipPath = document.getElementById('stage-sauce-clip-path');
+      const ovenOverlay = document.getElementById('oven-overlay');
+
+      const sauceRingBadge = document.getElementById('sauce-ring-badge');
+      const sauceRingArc = document.getElementById('sauce-ring-arc');
+      const sauceRingDot = document.getElementById('sauce-ring-dot');
+
+      const tabDough = document.getElementById('tab-dough');
+      const tabSauce = document.getElementById('tab-sauce');
+      const tabToppings = document.getElementById('tab-toppings');
+      const subcomponentTray = document.getElementById('subcomponent-tray');
+
+      const btnUndo = document.getElementById('btn-undo');
+      const btnReset = document.getElementById('btn-reset');
+      const btnOven = document.getElementById('btn-oven');
+      const btnFullscreen = document.getElementById('btn-fullscreen');
+      const fsEnterIcon = document.getElementById('fs-enter-icon');
+      const fsExitIcon = document.getElementById('fs-exit-icon');
+
+      const resultModal = document.getElementById('result-modal');
+      const resultPizzaBox = document.getElementById('result-pizza-box');
+      const resultIngredientsList = document.getElementById('result-ingredients-list');
+      const btnDownload = document.getElementById('btn-download');
+      const btnRestart = document.getElementById('btn-restart');
+
+      // ========================================================================
+      // 3. REALISTIC MULTI-LAYERED SVG ICON FACTORY
+      // ========================================================================
+      let uidCounter = 0;
+      function nextUid(prefix) {
+        uidCounter += 1;
+        return `${prefix}-${uidCounter}`;
+      }
+
+      function createIconSVG(category, id, pxSize) {
+        const uid = nextUid(`${category}-${id}`);
+        const sizeAttr = pxSize ? `width="${pxSize}" height="${pxSize}"` : '';
+
+        if (category === 'dough') {
+          if (id === 'heart') {
+            return `<svg viewBox="0 0 64 64" ${sizeAttr} xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <radialGradient id="${uid}" cx="38%" cy="32%" r="68%">
+                  <stop offset="0%" stop-color="#fffaf0"/>
+                  <stop offset="58%" stop-color="#f3d69e"/>
+                  <stop offset="88%" stop-color="#dba95e"/>
+                  <stop offset="100%" stop-color="#b87e35"/>
+                </radialGradient>
+              </defs>
+              <path d="M32 55 C18 45, 5 33, 5 20 C5 11, 12 6, 20 6 C25.5 6, 29.5 9, 32 13.5 C34.5 9, 38.5 6, 44 6 C52 6, 59 11, 59 20 C59 33, 46 45, 32 55 Z" fill="url(#${uid})" stroke="#a86f28" stroke-width="2.4" stroke-linejoin="round"/>
+              <path d="M32 49 C20 40, 10 30, 10 20 C10 14, 15 10.5, 20.5 10.5 C25 10.5, 29 13, 32 17.5 C35 13, 39 10.5, 43.5 10.5 C49 10.5, 54 14, 54 20 C54 30, 44 40, 32 49 Z" fill="none" stroke="#fff8e8" stroke-width="2.2" opacity="0.88"/>
+              <ellipse cx="14" cy="14" rx="2.4" ry="1.4" transform="rotate(-30 14 14)" fill="#b5762b" opacity="0.55"/>
+              <ellipse cx="50" cy="15" rx="2.2" ry="1.3" transform="rotate(30 50 15)" fill="#b5762b" opacity="0.55"/>
+              <circle cx="24" cy="26" r="1.4" fill="#ffffff" opacity="0.85"/>
+              <circle cx="39" cy="28" r="1.4" fill="#ffffff" opacity="0.85"/>
+            </svg>`;
+          }
+          if (id === 'ghost') {
+            return `<svg viewBox="0 0 64 64" ${sizeAttr} xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <radialGradient id="${uid}" cx="38%" cy="32%" r="68%">
+                  <stop offset="0%" stop-color="#fffaf0"/>
+                  <stop offset="58%" stop-color="#f3d69e"/>
+                  <stop offset="88%" stop-color="#dba95e"/>
+                  <stop offset="100%" stop-color="#b87e35"/>
+                </radialGradient>
+              </defs>
+              <path d="M32 6 C17 6, 10 16, 10 31 L10 53 C10 56.5, 14.5 57.5, 17 54 C19.5 50.5, 22 50.5, 24.5 54 C27 57.5, 29.5 57.5, 32 54 C34.5 50.5, 37 50.5, 39.5 54 C42 57.5, 44.5 57.5, 47 54 C49.5 50.5, 54 56.5, 54 53 L54 31 C54 16, 47 6, 32 6 Z" fill="url(#${uid})" stroke="#a86f28" stroke-width="2.4" stroke-linejoin="round"/>
+              <path d="M32 10.5 C20 10.5, 14.5 18.5, 14.5 31 L14.5 48" fill="none" stroke="#fff9eb" stroke-width="2.2" stroke-linecap="round" opacity="0.88"/>
+              <ellipse cx="24.5" cy="24" rx="2.6" ry="3.5" fill="#bd8238" opacity="0.48"/>
+              <ellipse cx="39.5" cy="24" rx="2.6" ry="3.5" fill="#bd8238" opacity="0.48"/>
+              <ellipse cx="32" cy="34" rx="2.8" ry="2.2" fill="#bd8238" opacity="0.36"/>
+            </svg>`;
+          }
+          if (id === 'very-thin') {
+            return `<svg viewBox="0 0 64 64" ${sizeAttr} xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#fff8e6"/>
+                  <stop offset="55%" stop-color="#efd097"/>
+                  <stop offset="100%" stop-color="#c48c45"/>
+                </linearGradient>
+              </defs>
+              <ellipse cx="32" cy="35" rx="27" ry="19.5" fill="#b87d35" stroke="#8f5c1e" stroke-width="2"/>
+              <ellipse cx="32" cy="31.5" rx="27" ry="19.5" fill="url(#${uid})" stroke="#c78e46" stroke-width="2"/>
+              <ellipse cx="21" cy="25" rx="3" ry="1.8" fill="#c98e44" opacity="0.5"/>
+              <ellipse cx="42" cy="28" rx="2.8" ry="1.6" fill="#c98e44" opacity="0.5"/>
+              <circle cx="26" cy="22" r="1.2" fill="#8f5c1e" opacity="0.65"/>
+              <circle cx="35" cy="21" r="1.2" fill="#8f5c1e" opacity="0.65"/>
+              <circle cx="17" cy="32" r="1.2" fill="#8f5c1e" opacity="0.65"/>
+              <circle cx="46" cy="34" r="1.2" fill="#8f5c1e" opacity="0.65"/>
+              <circle cx="24" cy="36" r="1.2" fill="#8f5c1e" opacity="0.65"/>
+              <circle cx="38" cy="37" r="1.2" fill="#8f5c1e" opacity="0.65"/>
+            </svg>`;
+          }
+          return `<svg viewBox="0 0 64 64" ${sizeAttr} xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="${uid}" cx="38%" cy="34%" r="66%">
+                <stop offset="0%" stop-color="#fffaf0"/>
+                <stop offset="60%" stop-color="#f3d69e"/>
+                <stop offset="88%" stop-color="#dba95e"/>
+                <stop offset="100%" stop-color="#b87e35"/>
+              </radialGradient>
+            </defs>
+            <circle cx="32" cy="32" r="25.5" fill="url(#${uid})" stroke="#a86f28" stroke-width="2.4"/>
+            <circle cx="32" cy="32" r="20.5" fill="none" stroke="#fff9eb" stroke-width="2.6" opacity="0.9"/>
+            <circle cx="32" cy="32" r="18.5" fill="none" stroke="#cfa05b" stroke-width="1.2" opacity="0.65"/>
+            <ellipse cx="14" cy="20" rx="2.4" ry="1.4" transform="rotate(-48 14 20)" fill="#9c5e1a" opacity="0.55"/>
+            <ellipse cx="49" cy="22" rx="2.2" ry="1.3" transform="rotate(42 49 22)" fill="#9c5e1a" opacity="0.5"/>
+            <circle cx="26" cy="27" r="1.4" fill="#ffffff" opacity="0.85"/>
+            <circle cx="37" cy="35" r="1.5" fill="#ffffff" opacity="0.85"/>
+          </svg>`;
+        }
+
+        if (category === 'sauce') {
+          const s = SAUCE_LIST.find(item => item.id === id) || SAUCE_LIST[0];
+          return `<svg viewBox="0 0 64 64" ${sizeAttr} xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="${uid}" cx="36%" cy="35%" r="68%">
+                <stop offset="0%" stop-color="${s.mid}"/>
+                <stop offset="72%" stop-color="${s.base}"/>
+                <stop offset="100%" stop-color="${s.speck}"/>
+              </radialGradient>
+            </defs>
+            <ellipse cx="32" cy="46" rx="20" ry="9.5" fill="#cbd5e1"/>
+            <path d="M9 28 C9 47, 55 47, 55 28 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+            <ellipse cx="32" cy="28" rx="23" ry="11.5" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+            <ellipse cx="32" cy="28.5" rx="19.5" ry="8.8" fill="url(#${uid})"/>
+            <path d="M18 27.5 C23 22.5, 39 22.5, 45 27.5" fill="none" stroke="${s.shine}" stroke-width="2.4" stroke-linecap="round" opacity="0.8"/>
+            <circle cx="25" cy="29" r="1.3" fill="${s.speck}" opacity="0.85"/>
+            <circle cx="37" cy="26.5" r="1.2" fill="${s.speck}" opacity="0.85"/>
+            <circle cx="32" cy="31.5" r="1.3" fill="${s.speck}" opacity="0.85"/>
+            <path d="M39 26 L56 10" stroke="#9c622b" stroke-width="5" stroke-linecap="round"/>
+            <path d="M39 26 L56 10" stroke="#dfa466" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>`;
+        }
+
+        if (category === 'toppings') {
+          if (id === 'tomatoes') {
+            return `<svg viewBox="0 0 64 64" ${sizeAttr} xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <radialGradient id="${uid}" cx="38%" cy="35%" r="65%">
+                  <stop offset="0%" stop-color="#ff6b5e"/>
+                  <stop offset="65%" stop-color="#e53225"/>
+                  <stop offset="100%" stop-color="#a8150b"/>
+                </radialGradient>
+              </defs>
+              <circle cx="32" cy="32" r="24.5" fill="#b8170c" stroke="#850e06" stroke-width="2"/>
+              <circle cx="32" cy="32" r="21" fill="url(#${uid})"/>
+              <path d="M32 14 C25 14, 20 20, 28.5 29 L32 29 Z" fill="#9e1208"/>
+              <path d="M32 14 C39 14, 44 20, 35.5 29 L32 29 Z" fill="#9e1208"/>
+              <path d="M32 50 C25 50, 20 44, 28.5 35 L32 35 Z" fill="#9e1208"/>
+              <path d="M32 50 C39 50, 44 44, 35.5 35 L32 35 Z" fill="#9e1208"/>
+              <ellipse cx="25.5" cy="20.5" rx="1.5" ry="2.5" transform="rotate(-25 25.5 20.5)" fill="#ffe066"/>
+              <ellipse cx="38.5" cy="20.5" rx="1.5" ry="2.5" transform="rotate(25 38.5 20.5)" fill="#ffe066"/>
+              <ellipse cx="25.5" cy="43.5" rx="1.5" ry="2.5" transform="rotate(25 25.5 43.5)" fill="#ffe066"/>
+              <ellipse cx="38.5" cy="43.5" rx="1.5" ry="2.5" transform="rotate(-25 38.5 43.5)" fill="#ffe066"/>
+              <path d="M19 18 A18 18 0 0 1 38 14.5" fill="none" stroke="#ffb3ad" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>`;
+          }
+          if (id === 'cheddar-cheese') {
+            return `<svg viewBox="0 0 64 64" ${sizeAttr} xmlns="http://www.w3.org/2000/svg">
+              <g stroke="#c96d04" stroke-width="1.3" stroke-linecap="round">
+                <rect x="10" y="22" width="26" height="6" rx="3" transform="rotate(-24 23 25)" fill="#ffb71c"/>
+                <rect x="26" y="16" width="27" height="6" rx="3" transform="rotate(19 39 19)" fill="#ff9d00"/>
+                <rect x="13" y="36" width="28" height="6" rx="3" transform="rotate(13 27 39)" fill="#ffc642"/>
+                <rect x="25" y="33" width="27" height="6" rx="3" transform="rotate(-28 38 36)" fill="#ff9100"/>
+                <rect x="17" y="45" width="26" height="6" rx="3" transform="rotate(-7 30 48)" fill="#ffb319"/>
+                <rect x="21" y="26" width="24" height="5.5" rx="2.7" transform="rotate(44 33 29)" fill="#ffd566"/>
+              </g>
+            </svg>`;
+          }
+          if (id === 'mozzarella') {
+            return `<svg viewBox="0 0 64 64" ${sizeAttr} xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <radialGradient id="${uid}" cx="35%" cy="32%" r="68%">
+                  <stop offset="0%" stop-color="#ffffff"/>
+                  <stop offset="72%" stop-color="#f7f0de"/>
+                  <stop offset="100%" stop-color="#dfd2b4"/>
+                </radialGradient>
+              </defs>
+              <path d="M16 32 C15 20, 26 12, 38 14 C49 16, 54 27, 50 38 C46 49, 34 53, 23 48 C16 45, 16 38, 16 32 Z" fill="url(#${uid})" stroke="#cbbba0" stroke-width="2"/>
+              <path d="M22 22 C27 17, 37 17, 42 22" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+              <rect x="11" y="38" width="22" height="5" rx="2.5" transform="rotate(-18 22 40)" fill="#fffdf7" stroke="#cbbba0" stroke-width="1.2"/>
+              <rect x="30" y="42" width="22" height="5" rx="2.5" transform="rotate(16 41 44)" fill="#fffdf7" stroke="#cbbba0" stroke-width="1.2"/>
+            </svg>`;
+          }
+          if (id === 'black-olives') {
+            return `<svg viewBox="0 0 64 64" ${sizeAttr} xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <radialGradient id="${uid}" cx="35%" cy="30%" r="70%">
+                  <stop offset="0%" stop-color="#474754"/>
+                  <stop offset="55%" stop-color="#222229"/>
+                  <stop offset="100%" stop-color="#0d0d12"/>
+                </radialGradient>
+              </defs>
+              <path d="M 32 10 A 22 22 0 1 0 32 54 A 22 22 0 1 0 32 10 Z M 32 23 A 9 9 0 1 1 32 41 A 9 9 0 1 1 32 23 Z" fill="url(#${uid})" fill-rule="evenodd" stroke="#09090d" stroke-width="2"/>
+              <circle cx="32" cy="32" r="9" fill="none" stroke="#4d4d5c" stroke-width="1.5"/>
+              <path d="M17 22 A17 17 0 0 1 37 15" fill="none" stroke="#8e8ea3" stroke-width="3" stroke-linecap="round"/>
+            </svg>`;
+          }
+          if (id === 'bell-peppers') {
+            return `<svg viewBox="0 0 64 64" ${sizeAttr} xmlns="http://www.w3.org/2000/svg">
+              <path d="M14 21 C23 11, 43 12, 50 24 C55 33, 50 47, 39 51 C35 53, 32 48, 35 45 C42 42, 46 33, 42 26 C38 19, 26 18, 20 25 C17 28, 11 25, 14 21 Z" fill="#2ea33c" stroke="#186121" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M19 21 C26 14, 41 15, 46 24" fill="none" stroke="#85eb91" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>`;
+          }
+          if (id === 'mushrooms') {
+            return `<svg viewBox="0 0 64 64" ${sizeAttr} xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <radialGradient id="${uid}" cx="40%" cy="30%" r="68%">
+                  <stop offset="0%" stop-color="#e8d6be"/>
+                  <stop offset="65%" stop-color="#c4aa8b"/>
+                  <stop offset="100%" stop-color="#8c7154"/>
+                </radialGradient>
+              </defs>
+              <path d="M25 33 L24 51 C24 54.5, 40 54.5, 40 51 L39 33 Z" fill="#f0e4d1" stroke="#9c876c" stroke-width="2"/>
+              <ellipse cx="32" cy="33" rx="21" ry="6.5" fill="#6e5742"/>
+              <path d="M9 33 C9 13, 55 13, 55 33 C46 36.5, 18 36.5, 9 33 Z" fill="url(#${uid})" stroke="#7d6348" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M17 22 C24 16.5, 39 16.5, 46 21.5" fill="none" stroke="#fbf3e8" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>`;
+          }
+          if (id === 'basil') {
+            return `<svg viewBox="0 0 64 64" ${sizeAttr} xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="${uid}" x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#257a24"/>
+                  <stop offset="55%" stop-color="#3ca839"/>
+                  <stop offset="100%" stop-color="#68cf65"/>
+                </linearGradient>
+              </defs>
+              <path d="M10 53 L15 47" stroke="#226e21" stroke-width="3" stroke-linecap="round"/>
+              <path d="M14 48 C11 26, 28 10, 51 13 C54 36, 38 53, 14 48 Z" fill="url(#${uid})" stroke="#1a5c19" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M14 48 C26 36, 39 24, 51 13" fill="none" stroke="#9cf099" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M23 39 L20 26 M31 31 L29 19 M38 24 L37 15 M29 34 L41 36 M22 41 L34 44" fill="none" stroke="#85e382" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>`;
+          }
+          if (id === 'onions') {
+            return `<svg viewBox="0 0 64 64" ${sizeAttr} xmlns="http://www.w3.org/2000/svg">
+              <circle cx="32" cy="32" r="22" fill="none" stroke="#7b1fa2" stroke-width="7"/>
+              <circle cx="32" cy="32" r="22" fill="none" stroke="#f8eafc" stroke-width="3.2"/>
+              <circle cx="32" cy="32" r="14.5" fill="none" stroke="#9c27b0" stroke-width="4.5"/>
+              <circle cx="32" cy="32" r="14.5" fill="none" stroke="#ffffff" stroke-width="1.8"/>
+              <path d="M17 19 A19 19 0 0 1 42 15" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>`;
+          }
+        }
+        return '';
+      }
+
+      // Populate Category Tab Icons
+      document.getElementById('tab-icon-dough').innerHTML = createIconSVG('dough', 'circle', 32);
+      document.getElementById('tab-icon-sauce').innerHTML = createIconSVG('sauce', 'tomato', 32);
+      document.getElementById('tab-icon-toppings').innerHTML = createIconSVG('toppings', 'tomatoes', 32);
+
+      // ========================================================================
+      // 4. DOUGH GEOMETRY & STAGE RENDERERS
+      // ========================================================================
+      function getDoughPaths(type) {
+        if (type === 'heart') {
+          return {
+            outer: 'M 250 434 C 148 362, 38 278, 38 172 C 38 96, 100 48, 165 48 C 208 48, 236 72, 250 100 C 264 72, 292 48, 335 48 C 400 48, 462 96, 462 172 C 462 278, 352 362, 250 434 Z',
+            inner: 'M 250 402 C 164 338, 66 264, 66 174 C 66 112, 116 74, 168 74 C 204 74, 232 94, 250 122 C 268 94, 296 74, 332 74 C 384 74, 434 112, 434 174 C 434 264, 336 338, 250 402 Z',
+            rim: 25,
+            thin: false
+          };
+        }
+        if (type === 'ghost') {
+          return {
+            outer: 'M 250 40 C 138 40, 82 118, 82 225 L 82 405 C 82 424, 106 428, 122 410 C 138 392, 158 392, 174 412 C 190 432, 214 432, 230 412 C 242 397, 258 397, 270 412 C 286 432, 310 432, 326 412 C 342 392, 362 392, 378 410 C 394 428, 418 424, 418 405 L 418 225 C 418 118, 362 40, 250 40 Z',
+            inner: 'M 250 68 C 154 68, 108 134, 108 225 L 108 380 C 122 368, 140 368, 158 384 C 176 400, 200 400, 218 384 C 234 370, 266 370, 282 384 C 300 400, 324 400, 342 384 C 360 368, 378 368, 392 380 L 392 225 C 392 134, 346 68, 250 68 Z',
+            rim: 23,
+            thin: false
+          };
+        }
+        if (type === 'very-thin') {
+          return {
+            outer: 'M 250 37 A 208 208 0 1 1 249.9 37 Z',
+            inner: 'M 250 49 A 196 196 0 1 1 249.9 49 Z',
+            rim: 10,
+            thin: true
+          };
+        }
+        return {
+          outer: 'M 250 40 A 205 205 0 1 1 249.9 40 Z',
+          inner: 'M 250 68 A 177 177 0 1 1 249.9 68 Z',
+          rim: 26,
+          thin: false
+        };
+      }
+
+      function renderStageDough(doughId) {
+        const g = getDoughPaths(doughId);
+        stageSauceClipPath.setAttribute('d', g.inner);
+
+        const fillUrl = g.thin ? 'url(#stageThinDough)' : 'url(#stageRawDough)';
+        const strokeCol = g.thin ? '#cca366' : '#d4ae72';
+        let holes = '';
+        if (g.thin) {
+          const pts = [[185, 175], [250, 150], [315, 180], [160, 245], [250, 240], [340, 250], [190, 315], [255, 330], [315, 305]];
+          holes = pts.map(([px, py]) => `<circle cx="${px}" cy="${py}" r="2.4" fill="#c4985a" opacity="0.58"/>`).join('');
+        }
+
+        layerDough.innerHTML = `
+          <g pointer-events="none">
+            <path id="active-dough-body" d="${g.outer}" fill="${fillUrl}" stroke="${strokeCol}" stroke-width="3.5" stroke-linejoin="round"/>
+            <path id="active-dough-rim-highlight" d="${g.outer}" fill="none" stroke="#fff8eb" stroke-width="${g.rim * 0.44}" stroke-linejoin="round" opacity="0.65"/>
+            <path d="${g.inner}" fill="none" stroke="#c79b5c" stroke-width="${g.thin ? 1.5 : 3.5}" stroke-linejoin="round" opacity="0.65"/>
+            ${holes}
+          </g>
+        `;
+      }
+
+      // ========================================================================
+      // 4B. COOKED PIZZA VISUAL TRANSFORMATION
+      // ========================================================================
+      function getCrustBlisterCoords(doughId) {
+        if (doughId === 'heart') {
+          return [
+            [115, 68, 7, 4, -28], [165, 58, 8, 4.5, 5], [218, 75, 6.5, 4, 34],
+            [282, 75, 6.5, 4, -34], [335, 58, 8, 4.5, -5], [385, 68, 7, 4, 28],
+            [435, 118, 7.5, 4, 58], [444, 178, 8, 4.5, 86], [418, 248, 7, 4, 122],
+            [365, 318, 7.5, 4, 138], [304, 375, 6.5, 4, 144], [250, 416, 7, 4, 0],
+            [196, 375, 6.5, 4, -144], [135, 318, 7.5, 4, -138], [82, 248, 7, 4, -122],
+            [56, 178, 8, 4.5, -86], [65, 118, 7.5, 4, -58]
+          ];
+        }
+        if (doughId === 'ghost') {
+          return [
+            [250, 52, 8.5, 4.5, 0], [186, 65, 7.5, 4, -24], [134, 102, 7.5, 4, -48],
+            [100, 162, 7, 4, -74], [94, 232, 8, 4.5, -90], [94, 308, 7.5, 4, -90],
+            [96, 382, 7, 4, -85], [146, 392, 6.5, 4, 10], [202, 412, 7, 4, 0],
+            [250, 394, 6.5, 4, 0], [298, 412, 7, 4, 0], [354, 392, 6.5, 4, -10],
+            [404, 382, 7, 4, 85], [406, 308, 7.5, 4, 90], [406, 232, 8, 4.5, 90],
+            [400, 162, 7, 4, 74], [366, 102, 7.5, 4, 48], [314, 65, 7.5, 4, 24]
+          ];
+        }
+        const radius = doughId === 'very-thin' ? 199 : 191;
+        const spots = [];
+        const count = 18;
+        for (let i = 0; i < count; i++) {
+          const deg = (360 / count) * i + (i % 2 === 0 ? 4 : -4);
+          const rad = (deg * Math.PI) / 180;
+          const cx = 250 + Math.cos(rad) * radius;
+          const cy = 245 + Math.sin(rad) * radius;
+          spots.push([cx, cy, i % 3 === 0 ? 8.5 : 6.5, 4, deg + 90]);
+        }
+        return spots;
+      }
+
+      function transformCheesePieceToMelted(pieceObj) {
+        const { id, x, y, rot, scale, el } = pieceObj;
+        el.setAttribute('transform', `translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${rot.toFixed(1)}) scale(${(scale * 1.18).toFixed(2)})`);
+        el.classList.add('cooked');
+
+        if (id === 'cheddar-cheese') {
+          el.innerHTML = `
+            <path d="M-19 -6 C-21 -16, -6 -21, 5 -17 C16 -14, 22 -5, 18 6 C14 16, 1 20, -10 15 C-18 11, -18 2, -19 -6 Z" fill="#ff9800" stroke="#c25900" stroke-width="1.2" opacity="0.94"/>
+            <path d="M-12 -8 C-6 -14, 7 -13, 12 -6 C15 0, 10 9, 2 10 C-6 11, -14 3, -12 -8 Z" fill="#ffc107" opacity="0.88"/>
+            <ellipse cx="4" cy="-3" rx="4.5" ry="3" fill="#9c3d00" opacity="0.62"/>
+            <ellipse cx="-7" cy="4" rx="3.2" ry="2.2" fill="#802f00" opacity="0.52"/>
+            <path d="M-9 -9 Q-2 -13 5 -9" fill="none" stroke="#fff3b0" stroke-width="2" stroke-linecap="round" opacity="0.85"/>
+          `;
+        } else {
+          el.innerHTML = `
+            <path d="M-20 -4 C-22 -15, -8 -21, 5 -18 C17 -15, 23 -4, 19 8 C15 18, 2 21, -10 16 C-19 12, -19 3, -20 -4 Z" fill="#fff6d6" stroke="#d4a659" stroke-width="1.3" opacity="0.95"/>
+            <path d="M-13 -7 C-6 -14, 8 -13, 13 -5 C16 2, 10 11, 1 12 C-7 12, -15 4, -13 -7 Z" fill="#fffdf5" opacity="0.92"/>
+            <ellipse cx="5" cy="-4" rx="5" ry="3.2" fill="#c97b24" opacity="0.65"/>
+            <ellipse cx="-6" cy="5" rx="3.8" ry="2.4" fill="#b86814" opacity="0.55"/>
+            <path d="M-10 -9 Q-2 -13 6 -9" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+          `;
+        }
+      }
+
+      function applyCookedState() {
+        const g = getDoughPaths(state.dough || 'circle');
+
+        const doughBody = document.getElementById('active-dough-body');
+        const doughRimHighlight = document.getElementById('active-dough-rim-highlight');
+        if (doughBody) {
+          doughBody.setAttribute('fill', g.thin ? 'url(#stageBakedThinDough)' : 'url(#stageBakedDough)');
+          doughBody.setAttribute('stroke', '#8c440a');
+        }
+        if (doughRimHighlight) {
+          doughRimHighlight.setAttribute('stroke', '#fde0a6');
+          doughRimHighlight.setAttribute('opacity', '0.45');
+        }
+
+        const spots = getCrustBlisterCoords(state.dough || 'circle');
+        bakedBlisters.innerHTML = spots.map(([cx, cy, rx, ry, rot], idx) => {
+          const fill = idx % 2 === 0 ? '#5c2805' : '#783509';
+          return `
+            <g transform="translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) rotate(${rot.toFixed(1)})">
+              <ellipse cx="0" cy="0" rx="${(rx + 2).toFixed(1)}" ry="${(ry + 1.5).toFixed(1)}" fill="#a35112" opacity="0.55"/>
+              <ellipse cx="0" cy="0" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="${fill}" opacity="0.82"/>
+            </g>
+          `;
+        }).join('');
+
+        state.placedToppings.forEach(pt => {
+          if (pt.isCheese) {
+            transformCheesePieceToMelted(pt);
+          } else {
+            pt.el.classList.add('cooked');
+          }
+        });
+
+        layerToppings.setAttribute('filter', 'url(#cookedRoastedFilter)');
+
+        steamLayer.innerHTML = `
+          <path class="steam-wisp-1" d="M175 235 C163 212, 187 192, 175 168" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" opacity="0.55"/>
+          <path class="steam-wisp-2" d="M250 220 C236 194, 264 172, 250 144" fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round" opacity="0.6"/>
+          <path class="steam-wisp-3" d="M325 238 C313 214, 337 194, 325 170" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" opacity="0.55"/>
+        `;
+      }
+
+      function createStageToppingPiece(type, x, y, rot, scale, variant) {
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('transform', `translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${rot.toFixed(1)}) scale(${scale.toFixed(2)})`);
+        g.setAttribute('filter', 'url(#stagePieceShadow)');
+        g.setAttribute('pointer-events', 'none');
+        g.classList.add('topping-piece');
+
+        let markup = '';
+        if (type === 'tomatoes') {
+          markup = `
+            <circle cx="0" cy="0" r="24" fill="#c71d12" stroke="#8a1008" stroke-width="2"/>
+            <circle cx="0" cy="0" r="20" fill="#f0463a"/>
+            <path d="M0 -16 C-6 -16, -11 -10, -3 -2 L0 -2 Z" fill="#a8150b"/>
+            <path d="M0 -16 C6 -16, 11 -10, 3 -2 L0 -2 Z" fill="#a8150b"/>
+            <path d="M0 16 C-6 16, -11 10, -3 2 L0 2 Z" fill="#a8150b"/>
+            <path d="M0 16 C6 16, 11 10, 3 2 L0 2 Z" fill="#a8150b"/>
+            <ellipse cx="-6" cy="-10" rx="1.4" ry="2.4" transform="rotate(-25 -6 -10)" fill="#ffe066"/>
+            <ellipse cx="6" cy="-10" rx="1.4" ry="2.4" transform="rotate(25 6 -10)" fill="#ffe066"/>
+            <ellipse cx="-6" cy="10" rx="1.4" ry="2.4" transform="rotate(25 -6 10)" fill="#ffe066"/>
+            <ellipse cx="6" cy="10" rx="1.4" ry="2.4" transform="rotate(-25 6 10)" fill="#ffe066"/>
+            <path d="M-11 -12 A15 15 0 0 1 5 -15" fill="none" stroke="#ffaca6" stroke-width="2" stroke-linecap="round"/>
+          `;
+        } else if (type === 'cheddar-cheese') {
+          markup = `
+            <g stroke="#c96c04" stroke-width="1">
+              <rect x="-16" y="-10" width="20" height="4.6" rx="2.3" transform="rotate(-22)" fill="#ffb71c"/>
+              <rect x="-2" y="-13" width="21" height="4.6" rx="2.3" transform="rotate(28)" fill="#ff9900"/>
+              <rect x="-14" y="4" width="22" height="4.6" rx="2.3" transform="rotate(14)" fill="#ffc642"/>
+              <rect x="-5" y="1" width="20" height="4.6" rx="2.3" transform="rotate(-38)" fill="#ff8c00"/>
+              <rect x="-9" y="-4" width="19" height="4.4" rx="2.2" transform="rotate(64)" fill="#ffd566"/>
+              <rect x="2" y="6" width="18" height="4.4" rx="2.2" transform="rotate(-12)" fill="#ffaa00"/>
+            </g>
+          `;
+        } else if (type === 'mozzarella') {
+          markup = `
+            <path d="M-15 0 C-16 -10, -6 -16, 4 -15 C14 -13, 18 -4, 15 6 C11 15, 1 18, -9 14 C-15 11, -15 5, -15 0 Z" fill="#fffdf7" stroke="#cfc0a3" stroke-width="1.4"/>
+            <path d="M-9 -7 C-4 -11, 4 -11, 8 -7" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+            <rect x="-17" y="7" width="17" height="4.2" rx="2.1" transform="rotate(-18)" fill="#ffffff" stroke="#cfc0a3" stroke-width="0.9"/>
+            <rect x="2" y="9" width="17" height="4.2" rx="2.1" transform="rotate(22)" fill="#f7eed7" stroke="#cfc0a3" stroke-width="0.9"/>
+          `;
+        } else if (type === 'black-olives') {
+          markup = `
+            <path d="M 0 -15 A 15 15 0 1 0 0 15 A 15 15 0 1 0 0 -15 Z M 0 -6.2 A 6.2 6.2 0 1 1 0 6.2 A 6.2 6.2 0 1 1 0 -6.2 Z" fill="#222229" fill-rule="evenodd" stroke="#0c0c12" stroke-width="1.6"/>
+            <path d="M-8.5 -6.5 A10.5 10.5 0 0 1 3.5 -9.5" fill="none" stroke="#85859c" stroke-width="2.2" stroke-linecap="round"/>
+          `;
+        } else if (type === 'bell-peppers') {
+          const isGreen = variant % 2 === 0;
+          const fillCol = isGreen ? '#2ea33c' : '#e53935';
+          const strokeCol = isGreen ? '#186121' : '#961916';
+          const shineCol = isGreen ? '#85eb91' : '#ff948a';
+          markup = `
+            <path d="M-16 -8 C-7 -18, 12 -17, 18 -5 C22 3, 18 16, 7 20 C3 22, 0 17, 3 14 C10 11, 13 3, 9 -3 C5 -9, -6 -10, -12 -4 C-15 -1, -19 -4, -16 -8 Z" fill="${fillCol}" stroke="${strokeCol}" stroke-width="1.9" stroke-linejoin="round"/>
+            <path d="M-11 -8 C-4 -14, 9 -13, 14 -5" fill="none" stroke="${shineCol}" stroke-width="2" stroke-linecap="round"/>
+          `;
+        } else if (type === 'mushrooms') {
+          markup = `
+            <path d="M-5.5 2 L-6.5 17.5 C-6.5 20, 6.5 20, 6.5 17.5 L5.5 2 Z" fill="#f0e4d1" stroke="#998468" stroke-width="1.7"/>
+            <ellipse cx="0" cy="1" rx="17.5" ry="5.5" fill="#6e5742"/>
+            <path d="M-19 1 C-19 -15, 19 -15, 19 1 C11 4, -11 4, -19 1 Z" fill="#cbb396" stroke="#7d6348" stroke-width="1.9" stroke-linejoin="round"/>
+            <path d="M-11 -7.5 C-6 -11.5, 6 -11.5, 11 -8" fill="none" stroke="#fbf3e8" stroke-width="2" stroke-linecap="round"/>
+          `;
+        } else if (type === 'basil') {
+          markup = `
+            <path d="M-17 16 L-12 11" stroke="#226e21" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M-13 12 C-16 -6, -2 -20, 17 -17 C20 2, 6 16, -13 12 Z" fill="#3ca839" stroke="#1a5c19" stroke-width="1.9" stroke-linejoin="round"/>
+            <path d="M-13 12 C-3 2, 7 -8, 17 -17" fill="none" stroke="#9cf099" stroke-width="1.9" stroke-linecap="round"/>
+            <path d="M-6 5 L-8 -5 M1 -2 L0 -11 M-1 1 L9 3" fill="none" stroke="#85e382" stroke-width="1.3" stroke-linecap="round"/>
+          `;
+        } else if (type === 'onions') {
+          markup = `
+            <circle cx="0" cy="0" r="17" fill="none" stroke="#7b1fa2" stroke-width="5.5"/>
+            <circle cx="0" cy="0" r="17" fill="none" stroke="#f8eafc" stroke-width="2.5"/>
+            <circle cx="0" cy="0" r="11" fill="none" stroke="#9c27b0" stroke-width="3.6"/>
+            <circle cx="0" cy="0" r="11" fill="none" stroke="#ffffff" stroke-width="1.4"/>
+          `;
+        }
+
+        g.innerHTML = markup;
+        return g;
+      }
+
+      // ========================================================================
+      // 5. SEQUENTIAL MENU DRAWER & UI SYNCHRONIZATION
+      // ========================================================================
+      function syncUIState() {
+        const hasDough = Boolean(state.dough);
+        const sauceUnlocked = hasDough;
+        const toppingsUnlocked = hasDough && state.sauceCells.size >= SAUCE_REQUIRED_CELLS;
+
+        tabSauce.disabled = !sauceUnlocked;
+        tabSauce.classList.toggle('locked', !sauceUnlocked);
+
+        tabToppings.disabled = !toppingsUnlocked;
+        tabToppings.classList.toggle('locked', !toppingsUnlocked);
+
+        [tabDough, tabSauce, tabToppings].forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.tab === state.activeTab);
+        });
+
+        if (state.activeTab === 'sauce' && hasDough && !state.isFinished) {
+          const sInfo = SAUCE_LIST.find(s => s.id === state.sauce) || SAUCE_LIST[0];
+          const ratio = Math.min(1, state.sauceCells.size / SAUCE_REQUIRED_CELLS);
+          const circumference = 87.96;
+          sauceRingArc.style.strokeDashoffset = (circumference * (1 - ratio)).toFixed(2);
+          sauceRingArc.setAttribute('stroke', toppingsUnlocked ? '#10b981' : sInfo.base);
+          sauceRingDot.style.backgroundColor = toppingsUnlocked ? '#10b981' : sInfo.base;
+          sauceRingBadge.classList.add('visible');
+        } else {
+          sauceRingBadge.classList.remove('visible');
+        }
+
+        btnUndo.disabled = state.placedToppings.length === 0 && state.sauceStrokes.length === 0;
+        btnReset.disabled = !hasDough;
+
+        const canFinish = hasDough && state.sauceStrokes.length > 0;
+        btnOven.disabled = !canFinish;
+        btnOven.classList.toggle('ready-pulse', canFinish && state.placedToppings.length > 0);
+      }
+
+      function switchTab(tabName) {
+        if (tabName === 'sauce' && tabSauce.disabled) return;
+        if (tabName === 'toppings' && tabToppings.disabled) return;
+
+        state.activeTab = tabName;
+
+        if (tabName === 'sauce' && !state.sauce) {
+          state.sauce = SAUCE_LIST[0].id;
+        }
+        if (tabName === 'toppings' && !state.activeTopping) {
+          state.activeTopping = TOPPING_LIST[0].id;
+        }
+
+        renderTrayCards();
+        syncUIState();
+        updateCursorIndicator(null, null);
+      }
+
+      function renderTrayCards() {
+        subcomponentTray.innerHTML = '';
+
+        let list = [];
+        if (state.activeTab === 'dough') list = DOUGH_LIST;
+        else if (state.activeTab === 'sauce') list = SAUCE_LIST;
+        else if (state.activeTab === 'toppings') list = TOPPING_LIST;
+
+        list.forEach(item => {
+          const isSelected =
+            (state.activeTab === 'dough' && state.dough === item.id) ||
+            (state.activeTab === 'sauce' && state.sauce === item.id) ||
+            (state.activeTab === 'toppings' && state.activeTopping === item.id);
+
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'comp-card' + (isSelected ? ' selected' : '');
+          card.innerHTML = `
+            <div class="comp-card-icon">${createIconSVG(state.activeTab, item.id, 44)}</div>
+            <span class="comp-card-label">${item.label}</span>
+          `;
+
+          card.addEventListener('click', () => {
+            onSelectCard(state.activeTab, item.id);
+          });
+
+          if (state.activeTab === 'toppings') {
+            card.addEventListener('pointerdown', () => {
+              state.activeTopping = item.id;
+              state.dragFromCardTopping = item.id;
+            });
+          }
+
+          subcomponentTray.appendChild(card);
+        });
+      }
+
+      function onSelectCard(category, id) {
+        if (category === 'dough') {
+          const isNew = state.dough !== id;
+          state.dough = id;
+          if (isNew) {
+            state.sauceStrokes = [];
+            state.sauceCells.clear();
+            state.placedToppings = [];
+            layerSauce.innerHTML = '';
+            layerCheese.innerHTML = '';
+            layerToppings.innerHTML = '';
+          }
+          renderStageDough(id);
+          spawnFlourPuffs(250, 245);
+          renderTrayCards();
+          syncUIState();
+
+          setTimeout(() => {
+            if (state.dough === id && state.activeTab === 'dough') {
+              switchTab('sauce');
+            }
+          }, 240);
+        } else if (category === 'sauce') {
+          state.sauce = id;
+          renderTrayCards();
+          syncUIState();
+        } else if (category === 'toppings') {
+          const alreadySelected = state.activeTopping === id;
+          state.activeTopping = id;
+          renderTrayCards();
+          syncUIState();
+
+          if (alreadySelected) {
+            for (let i = 0; i < 3; i++) {
+              const ang = (Math.PI * 2 * i) / 3 + Math.random() * 0.8;
+              const rad = 28 + Math.random() * 100;
+              placeToppingAt(250 + Math.cos(ang) * rad, 245 + Math.sin(ang) * rad);
+            }
+          }
+        }
+      }
+
+      function spawnFlourPuffs(cx, cy) {
+        for (let i = 0; i < 10; i++) {
+          const ang = (Math.PI * 2 * i) / 10 + Math.random() * 0.3;
+          const dist = 35 + Math.random() * 70;
+          const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          c.setAttribute('cx', (cx + Math.cos(ang) * dist).toFixed(1));
+          c.setAttribute('cy', (cy + Math.sin(ang) * dist).toFixed(1));
+          c.setAttribute('r', (3 + Math.random() * 4).toFixed(1));
+          c.setAttribute('fill', '#ffffff');
+          c.setAttribute('opacity', '0.8');
+          layerFx.appendChild(c);
+          setTimeout(() => {
+            if (c.parentNode) c.remove();
+          }, 420);
+        }
+      }
+
+      // ========================================================================
+      // 6. INTERACTIVE SAUCE SPREADING & TOPPING PLACEMENT
+      // ========================================================================
+      function clientToSvgCoords(clientX, clientY) {
+        const ctm = pizzaSvg.getScreenCTM();
+        if (ctm) {
+          const pt = pizzaSvg.createSVGPoint();
+          pt.x = clientX;
+          pt.y = clientY;
+          const res = pt.matrixTransform(ctm.inverse());
+          return { x: res.x, y: res.y };
+        }
+        const rect = pizzaSvg.getBoundingClientRect();
+        return {
+          x: ((clientX - rect.left) / (rect.width || 1)) * 500,
+          y: ((clientY - rect.top) / (rect.height || 1)) * 500
+        };
+      }
+
+      function isInsidePizzaArea(x, y) {
+        if (!state.dough) return false;
+        return Math.hypot(x - 250, y - 245) <= 208;
+      }
+
+      function spreadSauceAt(x, y) {
+        if (!state.sauce || !isInsidePizzaArea(x, y)) return;
+
+        const sInfo = SAUCE_LIST.find(s => s.id === state.sauce) || SAUCE_LIST[0];
+        const rx = 27 + Math.random() * 7;
+        const ry = rx * 0.86;
+        const rot = Math.random() * 360;
+
+        state.sauceStrokes.push({ x, y, rx, ry, rot, sauce: state.sauce });
+
+        const gx = Math.floor(x / 26);
+        const gy = Math.floor(y / 26);
+        state.sauceCells.add(`${gx},${gy}`);
+
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('transform', `translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${rot.toFixed(1)})`);
+        g.setAttribute('pointer-events', 'none');
+        g.innerHTML = `
+          <ellipse cx="0" cy="0" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="${sInfo.base}"/>
+          <path d="M-${(rx * 0.48).toFixed(1)} -${(ry * 0.25).toFixed(1)} Q0 -${(ry * 0.55).toFixed(1)} ${(rx * 0.48).toFixed(1)} -${(ry * 0.2).toFixed(1)}" fill="none" stroke="${sInfo.shine}" stroke-width="2.4" stroke-linecap="round" opacity="0.34"/>
+          <circle cx="${(rx * 0.28).toFixed(1)}" cy="${(ry * 0.22).toFixed(1)}" r="1.4" fill="${sInfo.speck}" opacity="0.65"/>
+        `;
+        layerSauce.appendChild(g);
+        syncUIState();
+      }
+
+      function placeToppingAt(x, y) {
+        if (!state.activeTopping || !isInsidePizzaArea(x, y)) return;
+
+        const tDef = TOPPING_LIST.find(t => t.id === state.activeTopping);
+        if (!tDef) return;
+
+        const rot = Math.random() * 360;
+        const scale = tDef.isCheese ? (1.05 + Math.random() * 0.22) : (0.96 + Math.random() * 0.2);
+        const variant = state.placedToppings.length;
+
+        const pieceEl = createStageToppingPiece(tDef.id, x, y, rot, scale, variant);
+        const targetGroup = tDef.isCheese ? layerCheese : layerToppings;
+        targetGroup.appendChild(pieceEl);
+
+        state.placedToppings.push({
+          id: tDef.id,
+          x,
+          y,
+          rot,
+          scale,
+          variant,
+          isCheese: tDef.isCheese,
+          el: pieceEl
+        });
+
+        syncUIState();
+      }
+
+      function updateCursorIndicator(x, y) {
+        if (x === null || y === null || state.isFinished || !isInsidePizzaArea(x, y)) {
+          layerCursor.setAttribute('opacity', '0');
+          return;
+        }
+
+        if (state.activeTab === 'sauce' && state.sauce) {
+          const sInfo = SAUCE_LIST.find(s => s.id === state.sauce) || SAUCE_LIST[0];
+          layerCursor.setAttribute('opacity', '0.9');
+          layerCursor.setAttribute('transform', `translate(${x.toFixed(1)}, ${y.toFixed(1)})`);
+          layerCursor.innerHTML = `
+            <circle cx="0" cy="0" r="19" fill="${sInfo.base}" stroke="#ffffff" stroke-width="2.5"/>
+            <path d="M12 -12 L40 -40" stroke="#96612e" stroke-width="7" stroke-linecap="round"/>
+            <path d="M12 -12 L40 -40" stroke="#d49b5e" stroke-width="3" stroke-linecap="round"/>
+          `;
+        } else if (state.activeTab === 'toppings' && state.activeTopping) {
+          layerCursor.setAttribute('opacity', '0.85');
+          layerCursor.setAttribute('transform', `translate(${x.toFixed(1)}, ${y.toFixed(1)})`);
+          layerCursor.innerHTML = `<circle cx="0" cy="0" r="18" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-dasharray="5 4"/>`;
+        } else {
+          layerCursor.setAttribute('opacity', '0');
+        }
+      }
+
+      workspace.addEventListener('pointerdown', (e) => {
+        if (state.isFinished) return;
+        e.preventDefault();
+
+        state.isDrawing = true;
+        const pt = clientToSvgCoords(e.clientX, e.clientY);
+        state.lastPt = pt;
+        updateCursorIndicator(pt.x, pt.y);
+
+        if (state.activeTab === 'sauce') {
+          spreadSauceAt(pt.x, pt.y);
+        } else if (state.activeTab === 'toppings') {
+          if (!state.activeTopping) {
+            state.activeTopping = TOPPING_LIST[0].id;
+            renderTrayCards();
+          }
+          placeToppingAt(pt.x, pt.y);
+        }
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (state.isFinished) return;
+        const pt = clientToSvgCoords(e.clientX, e.clientY);
+        updateCursorIndicator(pt.x, pt.y);
+
+        if (!state.isDrawing) return;
+
+        if (state.activeTab === 'sauce') {
+          if (state.lastPt) {
+            const dx = pt.x - state.lastPt.x;
+            const dy = pt.y - state.lastPt.y;
+            const dist = Math.hypot(dx, dy);
+            const steps = Math.max(1, Math.floor(dist / 10));
+            for (let i = 1; i <= steps; i++) {
+              spreadSauceAt(state.lastPt.x + (dx * i) / steps, state.lastPt.y + (dy * i) / steps);
+            }
+          } else {
+            spreadSauceAt(pt.x, pt.y);
+          }
+          state.lastPt = pt;
+        } else if (state.activeTab === 'toppings') {
+          if (state.lastPt) {
+            const dist = Math.hypot(pt.x - state.lastPt.x, pt.y - state.lastPt.y);
+            const tDef = TOPPING_LIST.find(t => t.id === state.activeTopping);
+            const minGap = (tDef && tDef.isCheese) ? 24 : 36;
+            if (dist >= minGap && isInsidePizzaArea(pt.x, pt.y)) {
+              placeToppingAt(pt.x, pt.y);
+              state.lastPt = pt;
+            }
+          }
+        }
+      });
+
+      function endPointerAction(e) {
+        if (state.dragFromCardTopping) {
+          const pt = clientToSvgCoords(e.clientX, e.clientY);
+          if (isInsidePizzaArea(pt.x, pt.y)) {
+            placeToppingAt(pt.x, pt.y);
+          }
+          state.dragFromCardTopping = null;
+        }
+        state.isDrawing = false;
+        state.lastPt = null;
+        if (e.pointerType === 'touch') {
+          updateCursorIndicator(null, null);
+        }
+      }
+
+      window.addEventListener('pointerup', endPointerAction);
+      window.addEventListener('pointercancel', endPointerAction);
+      workspace.addEventListener('pointerleave', () => {
+        if (!state.isDrawing) updateCursorIndicator(null, null);
+      });
+
+      // ========================================================================
+      // 7. UNDO, RESET & PERSISTENT FULLSCREEN
+      // ========================================================================
+      btnUndo.addEventListener('click', () => {
+        if (state.placedToppings.length > 0) {
+          const last = state.placedToppings.pop();
+          if (last && last.el && last.el.parentNode) {
+            last.el.remove();
+          }
+        } else if (state.sauceStrokes.length > 0) {
+          const count = Math.min(8, state.sauceStrokes.length);
+          for (let i = 0; i < count; i++) {
+            state.sauceStrokes.pop();
+            if (layerSauce.lastElementChild) {
+              layerSauce.lastElementChild.remove();
+            }
+          }
+          state.sauceCells.clear();
+          state.sauceStrokes.forEach(s => {
+            state.sauceCells.add(`${Math.floor(s.x / 26)},${Math.floor(s.y / 26)}`);
+          });
+        }
+        syncUIState();
+      });
+
+      function resetAll() {
+        state.activeTab = 'dough';
+        state.dough = null;
+        state.sauce = null;
+        state.activeTopping = null;
+        state.sauceStrokes = [];
+        state.sauceCells.clear();
+        state.placedToppings = [];
+        state.isDrawing = false;
+        state.lastPt = null;
+        state.dragFromCardTopping = null;
+        state.isFinished = false;
+
+        layerDough.innerHTML = '';
+        bakedBlisters.innerHTML = '';
+        layerSauce.innerHTML = '';
+        layerCheese.innerHTML = '';
+        layerToppings.innerHTML = '';
+        layerToppings.removeAttribute('filter');
+        steamLayer.innerHTML = '';
+        layerFx.innerHTML = '';
+        updateCursorIndicator(null, null);
+
+        ovenOverlay.classList.remove('active');
+        resultModal.classList.remove('open');
+        renderTrayCards();
+        syncUIState();
+      }
+
+      btnReset.addEventListener('click', resetAll);
+      btnRestart.addEventListener('click', resetAll);
+
+      function syncFullscreenButton() {
+        const isFs = Boolean(
+          document.fullscreenElement ||
+          document.webkitFullscreenElement ||
+          document.body.classList.contains('simulated-fullscreen')
+        );
+        fsEnterIcon.style.display = isFs ? 'none' : 'block';
+        fsExitIcon.style.display = isFs ? 'block' : 'none';
+      }
+
+      btnFullscreen.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const nativeFs = document.fullscreenElement || document.webkitFullscreenElement;
+        const simFs = document.body.classList.contains('simulated-fullscreen');
+
+        if (!nativeFs && !simFs) {
+          try {
+            const el = document.documentElement;
+            if (el.requestFullscreen) {
+              await el.requestFullscreen();
+            } else if (el.webkitRequestFullscreen) {
+              await el.webkitRequestFullscreen();
+            } else {
+              document.body.classList.add('simulated-fullscreen');
+            }
+          } catch (_) {
+            document.body.classList.add('simulated-fullscreen');
+          }
+        } else {
+          try {
+            if (document.exitFullscreen && document.fullscreenElement) {
+              await document.exitFullscreen();
+            } else if (document.webkitExitFullscreen && document.webkitFullscreenElement) {
+              await document.webkitExitFullscreen();
+            }
+          } catch (_) {}
+          document.body.classList.remove('simulated-fullscreen');
+        }
+        syncFullscreenButton();
+      });
+
+      document.addEventListener('fullscreenchange', syncFullscreenButton);
+      document.addEventListener('webkitfullscreenchange', syncFullscreenButton);
+
+      // ========================================================================
+      // 8. LANDSCAPE COMPLETION MODAL & HIGH-RES PNG DOWNLOAD
+      // ========================================================================
+      function getUsedIngredients() {
+        const items = [];
+        const d = DOUGH_LIST.find(x => x.id === state.dough);
+        if (d) items.push({ category: 'dough', id: d.id, label: d.label });
+
+        const s = SAUCE_LIST.find(x => x.id === state.sauce);
+        if (s) items.push({ category: 'sauce', id: s.id, label: s.label });
+
+        const seenToppings = new Set();
+        state.placedToppings.forEach(pt => {
+          if (!seenToppings.has(pt.id)) {
+            seenToppings.add(pt.id);
+            const t = TOPPING_LIST.find(x => x.id === pt.id);
+            if (t) items.push({ category: 'toppings', id: t.id, label: t.label });
+          }
+        });
+        return items;
+      }
+
+      function showCookedSummaryModal() {
+        applyCookedState();
+
+        const cloned = pizzaSvg.cloneNode(true);
+        cloned.removeAttribute('id');
+        cloned.style.width = '100%';
+        cloned.style.height = '100%';
+        resultPizzaBox.innerHTML = '';
+        resultPizzaBox.appendChild(cloned);
+
+        const used = getUsedIngredients();
+        resultIngredientsList.innerHTML = '';
+        resultIngredientsList.className = used.length > 5 ? 'two-cols' : '';
+
+        used.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'summary-row';
+          row.innerHTML = `
+            <div class="summary-row-icon">${createIconSVG(item.category, item.id, 30)}</div>
+            <span class="summary-row-label">${item.label}</span>
+          `;
+          resultIngredientsList.appendChild(row);
+        });
+
+        resultModal.classList.add('open');
+      }
+
+      btnOven.addEventListener('click', () => {
+        if (btnOven.disabled || state.isFinished) return;
+        state.isFinished = true;
+        updateCursorIndicator(null, null);
+        syncUIState();
+
+        ovenOverlay.classList.add('active');
+        setTimeout(() => {
+          ovenOverlay.classList.remove('active');
+          showCookedSummaryModal();
+        }, 1250);
+      });
+
+      function rasterizeSvgOntoCanvas(ctx, svgString, x, y, w, h) {
+        return new Promise((resolve) => {
+          const withXmlns = svgString.includes('xmlns=')
+            ? svgString
+            : svgString.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+          const blob = new Blob([withXmlns], { type: 'image/svg+xml;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => {
+            ctx.drawImage(img, x, y, w, h);
+            URL.revokeObjectURL(url);
+            resolve();
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            resolve();
+          };
+          img.src = url;
+        });
+      }
+
+      btnDownload.addEventListener('click', async () => {
+        const canvas = document.createElement('canvas');
+        const W = 1480;
+        const H = 840;
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        if (ctx.roundRect) {
+          ctx.roundRect(22, 22, W - 44, H - 44, 42);
+        } else {
+          ctx.rect(22, 22, W - 44, H - 44);
+        }
+        ctx.stroke();
+
+        // Large Cooked Pizza occupying ~63% of the horizontal space on the left
+        const clone = pizzaSvg.cloneNode(true);
+        const cloneSteam = clone.querySelector('#steam-layer');
+        if (cloneSteam) cloneSteam.remove();
+        const pizzaDim = 740;
+        clone.setAttribute('width', String(pizzaDim));
+        clone.setAttribute('height', String(pizzaDim));
+        const pizzaMarkup = new XMLSerializer().serializeToString(clone);
+        await rasterizeSvgOntoCanvas(ctx, pizzaMarkup, 85, (H - pizzaDim) / 2, pizzaDim, pizzaDim);
+
+        // Subtle Vertical Divider at ~64% mark
+        const dividerX = 915;
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(dividerX, 95);
+        ctx.lineTo(dividerX, H - 95);
+        ctx.stroke();
+
+        // Compact Ingredient List (SVG + Label) in the remaining ~36% on the right
+        const used = getUsedIngredients();
+        ctx.font = 'bold 23px "Comic Sans MS", "Comic Sans", "Chalkboard SE", cursive, sans-serif';
+        ctx.fillStyle = '#1e293b';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+
+        const twoCols = used.length > 5;
+        const rowsPerCol = twoCols ? Math.ceil(used.length / 2) : used.length;
+        const rowH = twoCols ? 84 : 92;
+        const totalH = rowsPerCol * rowH;
+        const startY = (H - totalH) / 2 + rowH / 2;
+        const iconDim = 42;
+
+        for (let i = 0; i < used.length; i++) {
+          const item = used[i];
+          const col = twoCols ? Math.floor(i / rowsPerCol) : 0;
+          const row = twoCols ? (i % rowsPerCol) : i;
+          const bx = twoCols ? (dividerX + 26 + col * 248) : (dividerX + 42);
+          const cy = startY + row * rowH;
+
+          const iconMarkup = createIconSVG(item.category, item.id, iconDim);
+          await rasterizeSvgOntoCanvas(ctx, iconMarkup, bx, cy - iconDim / 2, iconDim, iconDim);
+          ctx.fillText(item.label, bx + iconDim + 12, cy + 2);
+        }
+
+        const link = document.createElement('a');
+        link.download = 'my-pizza.png';
+        link.href = canvas.toDataURL('image/png');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      });
+
+      // ========================================================================
+      // 9. TAB EVENT LISTENERS & INITIALIZATION
+      // ========================================================================
+      tabDough.addEventListener('click', () => switchTab('dough'));
+      tabSauce.addEventListener('click', () => switchTab('sauce'));
+      tabToppings.addEventListener('click', () => switchTab('toppings'));
+
+      renderTrayCards();
+      syncUIState();
+    })();
+  </script>
+</body>
+</html>
